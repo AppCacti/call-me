@@ -18,7 +18,8 @@ PERSONAS = {
     "siddhartha": "personas/siddhartha.md",
     "jeremiah": "personas/jeremiah.md",
     "billie": "personas/billie.md",
-    "avni": "personas/avni.md"
+    "avni": "personas/avni.md",
+    "ashley_meridian": "personas/ashley_meridian.md"
 }
 
 def _load_persona(path):
@@ -49,13 +50,20 @@ _EAGER = re.compile(r'(.+?[.!?,\u2014]+["\')\]]*)(\s+|$)', re.DOTALL)
 # The main brain class
 
 class Brain:
-    def __init__(self, persona="eve", model=MODEL, max_turns=10, soft_limit=240):
+    def __init__(self, persona="eve", model=MODEL, max_turns=10, soft_limit=240, deal_context: str = ""):
         self.model = model
-        self.max_turns = max_turns # this is the memory for the call last <max_turns> turns context is remembered
-        self.soft_limit = soft_limit # chars before forced safety flush
+        self.max_turns = max_turns
+        self.soft_limit = soft_limit
         self.persona = persona
-        self.system_prompt = _load_persona(PERSONAS[persona])
-        self.messages = [{"role": "system", "content": self.system_prompt}] # keeps system prompt at index 0 for context of the model. Also this list will be used to store the history of conversation
+        base_prompt = _load_persona(PERSONAS[persona])
+        # Inject deal context for Meridian calls (replaces {{DEAL_CONTEXT}} placeholder)
+        if deal_context and "{{DEAL_CONTEXT}}" in base_prompt:
+            self.system_prompt = base_prompt.replace("{{DEAL_CONTEXT}}", deal_context)
+        elif deal_context:
+            self.system_prompt = base_prompt + "\n\nDEAL CONTEXT:\n" + deal_context
+        else:
+            self.system_prompt = base_prompt.replace("{{DEAL_CONTEXT}}", "(no deal context provided)")
+        self.messages = [{"role": "system", "content": self.system_prompt}]
 
     def switch_persona(self, name, keep_history=False):
         self.system_prompt = _load_persona(PERSONAS[name])

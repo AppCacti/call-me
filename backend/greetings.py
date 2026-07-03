@@ -13,6 +13,12 @@ like the same character who's about to carry the conversation.
 import random
 
 GREETINGS = {
+    "ashley_meridian": [
+        "Hi, this is Ashley calling from Meridian Deal Partners... have I caught you at an okay time?",
+        "Hello! Ashley here, calling from Meridian Deal Partners... do you have a quick minute?",
+        "Hi there — Ashley from Meridian Deal Partners... I'll keep this brief, is now an okay time?",
+    ],
+
     "eve": [
         "hey hey. i just thought i'd dial you up... what's going on in your world?",
         "yooo. i was just sitting here with a song stuck in my head... figured i'd call. talk to me.",

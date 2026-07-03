@@ -19,6 +19,7 @@ import media_socket
 import transcript_socket
 import feedback
 import audio_cache
+import meridian_bridge
 
 
 @asynccontextmanager
@@ -51,6 +52,7 @@ app.include_router(telephony.router)
 app.include_router(media_socket.ws_router)
 app.include_router(transcript_socket.router)
 app.include_router(feedback.router)
+app.include_router(meridian_bridge.router)
 
 
 class CallRequest(BaseModel):

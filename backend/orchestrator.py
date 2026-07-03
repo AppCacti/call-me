@@ -80,7 +80,14 @@ class CallSession:
         self.stop_event = threading.Event()
         self.turn_stop = threading.Event()
 
-        self.brain = Brain(persona)
+        # Inject Meridian deal context if this is an outreach call
+        try:
+            from telephony import pop_call_context
+            _ctx = pop_call_context(call_sid or '')
+            _deal_ctx = _ctx.get('deal_context', '')
+        except Exception:
+            _deal_ctx = ''
+        self.brain = Brain(persona, deal_context=_deal_ctx)
 
         # Inbound resampler: ONE instance, reused for the whole call so ratecv's
         # filter state stays continuous (no clicks at chunk boundaries). The

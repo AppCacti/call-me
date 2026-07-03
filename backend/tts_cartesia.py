@@ -48,6 +48,7 @@ VOICES = {
     "jeremiah": CARTESIA_VOICE_MAP["Benedict"],
     "billie": CARTESIA_VOICE_MAP["Ronald"],
     "avni": CARTESIA_VOICE_MAP["Kiara"],
+    "ashley_meridian": CARTESIA_VOICE_MAP["Ella"],
 }
 # Used when a persona has no voice mapped yet, so a new persona never crashes
 # the call path before its voice is chosen.

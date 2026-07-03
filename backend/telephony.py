@@ -25,10 +25,32 @@ from config import (
 )
 
 router = APIRouter()
+
+# Meridian deal context store: call_sid → {deal_context, prospect_name}
+# Populated before place_call, consumed by media_socket when Brain is created.
+_pending_contexts: dict = {}
+
+
+def pop_call_context(call_sid: str) -> dict:
+    """Retrieve and remove the deal context for a call."""
+    return _pending_contexts.pop(call_sid, {})
+
+
+async def place_call_with_context(to_number: str, persona: str,
+                                   deal_context: str = "",
+                                   prospect_name: str = "") -> str:
+    """Like place_call but stores deal context before dialing."""
+    call_sid = await place_call(to_number, persona, time_limit=480)
+    if deal_context:
+        _pending_contexts[call_sid] = {
+            "deal_context": deal_context,
+            "prospect_name": prospect_name,
+        }
+    return call_sid
 client = Client(TWILLIO_SID, TWILLIO_AUTH_TOKEN)
 
 
-async def place_call(to_number: str, persona: str) -> str:
+async def place_call(to_number: str, persona: str, time_limit: int | None = None) -> str:
     """Dial `to_number`, hand Twilio the persona, return the call SID.
 
     The Twilio SDK is blocking (it makes a synchronous HTTP call). We run it via
@@ -47,7 +69,7 @@ async def place_call(to_number: str, persona: str) -> str:
         status_callback_event=["initiated", "ringing", "answered", "completed"],
         # Hard cap enforced carrier-side. When it trips, Twilio sends the SAME
         # `stop`/`completed` events as a normal hang-up, so teardown has one path.
-        time_limit=CALL_TIME_LIMIT,
+        time_limit=time_limit or CALL_TIME_LIMIT,
     )
     return call.sid
 
@@ -126,14 +148,19 @@ async def call_status(request: Request):
         # screen so it can show "declined" instead of pretending a call happened.
         transcript_socket.push(call_sid, "state", value="declined")
     elif status == "completed":
-        # Distinguish the 2-minute cap from the caller hanging up early: Twilio
-        # reports the call's length. At/near the limit -> the cap fired; clearly
-        # short -> they hung up. Lets the screen show the right end message.
         try:
             duration = int(form.get("CallDuration") or 0)
         except ValueError:
             duration = 0
         hit_cap = duration >= CALL_TIME_LIMIT - 3
         transcript_socket.push(call_sid, "state", value="ended" if hit_cap else "hangup")
+        # Meridian post-call hook (no-op if not a Meridian call)
+        try:
+            import meridian_bridge
+            asyncio.create_task(
+                asyncio.to_thread(meridian_bridge.on_call_complete, call_sid, duration)
+            )
+        except Exception as e:
+            print(f"[meridian] post-call hook error: {e}")
 
     return Response(status_code=204)
